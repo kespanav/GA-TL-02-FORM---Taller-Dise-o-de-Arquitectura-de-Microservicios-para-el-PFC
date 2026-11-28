@@ -141,3 +141,64 @@ Componentes internos & En proceso & Llamadas a funciones / SQLAlchemy & No cruza
 \bottomrule
 \end{longtable}
 }
+
+% ------------------------------------------------------------ 4 ---
+\begin{landscape}
+\section{Tabla de servicios}
+Cada microservicio es dueño exclusivo de sus datos (\textit{database per service}) \cite{laigner2021}. Los eventos se publican en el \textit{exchange} \ev{bolsa.eventos} con la clave de enrutamiento indicada.
+
+{\footnotesize
+\begin{longtable}{L{2.6cm} L{3.6cm} L{4.2cm} L{8.2cm} L{2.2cm}}
+\caption{Microservicios, responsabilidad, datos propios, interfaces y requisitos atendidos.}\label{tab:servicios}\\
+\toprule
+\textbf{Servicio} & \textbf{Responsabilidad única} & \textbf{Datos que le pertenecen} & \textbf{Endpoints (vía gateway) / RPC gRPC / eventos} & \textbf{RF / RNF} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Servicio} & \textbf{Responsabilidad única} & \textbf{Datos que le pertenecen} & \textbf{Endpoints (vía gateway) / RPC gRPC / eventos} & \textbf{RF / RNF} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\textbf{Identidad y Acceso} & Autenticar a cada cuenta y decir qué rol tiene. & \texttt{BD Identidad}: cuentas, hash Argon2id, roles, secretos TOTP, códigos de recuperación, \textit{refresh tokens}. &
+\textbf{REST:} \ev{POST /auth/registro}, \ev{POST /auth/login}, \ev{POST /auth/2fa}, \ev{POST /auth/refresh}, \ev{GET /.well-known/jwks.json}.\newline
+\textbf{gRPC} \ev{IdentidadService}: \ev{Registrar}, \ev{IniciarSesion}, \ev{VerificarSegundoFactor}, \ev{RefrescarToken}, \ev{DesactivarCuenta}.\newline
+\textbf{Publica:} \ev{usuario.registrado}, \ev{usuario.desactivado}, \ev{codigo2fa.solicitado}, \ev{auditoria.registrada}. &
+RF-01, RF-07 (cuenta de empresa), RF-09 (gestión de cuentas); RNF-04 \\
+\addlinespace
+\textbf{Perfiles} & Mantener el perfil académico del graduado y decir si es elegible. & \texttt{BD Perfiles}: perfil, carrera, estatus del padrón (caché), favoritos, relación empresa--postulante (réplica). \texttt{MinIO}: hojas de vida PDF $\le 5$\,MB. &
+\textbf{REST:} \ev{GET|PUT /perfiles/me}, \ev{POST /perfiles/me/cv}, \ev{GET|POST|DELETE /perfiles/me/favoritos}, \ev{GET /perfiles/\{id\}/cv} (empresa).\newline
+\textbf{gRPC} \ev{PerfilService}: \ev{ObtenerPerfil}, \ev{ActualizarPerfil}, \ev{SubirHojaVida}, \ev{VerificarElegibilidad}, \ev{AgregarFavorito}, \ev{QuitarFavorito}, \ev{ObtenerHojaVida}.\newline
+\textbf{Publica:} \ev{perfil.actualizado}, \ev{auditoria.registrada}.\ \textbf{Consume:} \ev{usuario.registrado}, \ev{postulacion.registrada}. &
+RF-01, RF-02, RF-04, RF-08 (descarga de CV); RNF-01 \\
+\addlinespace
+\textbf{Ofertas y Validación} & Gestionar el ciclo de vida de las vacantes y el catálogo. & \texttt{BD Ofertas}: empresas (RUC, estado), ofertas internas y externas (fuente, enlace original), estados y motivos de rechazo. &
+\textbf{REST:} \ev{GET /ofertas?carrera\&modalidad\&ubicacion\&origen}, \ev{GET /ofertas/\{id\}}, \ev{POST /ofertas}, \ev{PATCH /ofertas/\{id\}/validacion}, \ev{PATCH /ofertas/\{id\}/cierre}.\newline
+\textbf{gRPC} \ev{OfertaService}: \ev{BuscarOfertas}, \ev{PublicarOferta}, \ev{ValidarOferta}, \ev{CerrarOferta}, \ev{VerificarVacante}.\newline
+\textbf{Publica:} \ev{oferta.aprobada}, \ev{oferta.rechazada}, \ev{oferta.cerrada}, \ev{auditoria.registrada}.\ \textbf{Consume:} \ev{oferta.externa.*}. &
+RF-03, RF-07, RF-09 (validación), RF-10 (catálogo externo); RNF-01, RNF-03 \\
+\addlinespace
+\textbf{Postulaciones} & Registrar una sola postulación por graduado y oferta, y seguir su estado. & \texttt{BD Postulaciones}: postulación (\texttt{UNIQUE(graduado, oferta)}), clave de idempotencia, historial de estados con fecha y hora UTC, instantánea del postulante (nombre, carrera). &
+\textbf{REST:} \ev{POST /postulaciones} (cabecera \ev{Idempotency-Key}), \ev{GET /postulaciones/me}, \ev{GET /ofertas/\{id\}/postulantes}, \ev{PATCH /postulaciones/\{id\}/estado}.\newline
+\textbf{gRPC} \ev{PostulacionService}: \ev{Postular}, \ev{ListarMisPostulaciones}, \ev{ListarPostulantes}, \ev{CambiarEstado}.\newline
+\textbf{Publica:} \ev{postulacion.registrada}, \ev{postulacion.estado\_cambiado}, \ev{auditoria.registrada}.\ \textbf{Consume:} \ev{oferta.cerrada}. &
+RF-05, RF-06, RF-08; RNF-05 \\
+\addlinespace
+\textbf{Ingesta Externa} & Recolectar vacantes de portales externos. & \texttt{BD Ingesta}: fuentes configuradas, ejecuciones, hash de la URL original de cada oferta. &
+Sin API pública (trabajo programado cada 6\,h).\newline
+\textbf{Publica:} \ev{oferta.externa.importada}, \ev{oferta.externa.vencida}. &
+RF-10; RNF-02, RNF-03 \\
+\addlinespace
+\textbf{Notificaciones} & Enviar correos al usuario correcto. & \texttt{BD Notificaciones}: preferencias de alerta replicadas (correo, carrera), historial de envíos, eventos procesados. &
+Sin API pública.\newline
+\textbf{Consume:} \ev{oferta.aprobada}, \ev{postulacion.registrada}, \ev{postulacion.estado\_cambiado}, \ev{usuario.registrado}, \ev{perfil.actualizado}, \ev{codigo2fa.solicitado}. &
+RF-10 (alertas), RF-06 (aviso de estado), RF-01 (verificación de correo); RNF-02 \\
+\addlinespace
+\textbf{Reportes y Auditoría} & Registrar quién hizo qué y medir la empleabilidad. & \texttt{BD Reportes y Auditoría}: auditoría de solo inserción (actor, operación, UTC, ID de correlación) y proyecciones de empleabilidad por carrera. &
+\textbf{REST:} \ev{GET /reportes/empleabilidad?carrera\&periodo}, \ev{GET /reportes/auditoria}.\newline
+\textbf{gRPC} \ev{ReporteService}: \ev{GenerarReporteEmpleabilidad}, \ev{ConsultarAuditoria}.\newline
+\textbf{Consume:} \ev{auditoria.registrada}, \ev{postulacion.*}, \ev{oferta.*}, \ev{perfil.actualizado}. &
+RF-09 (reportes y auditoría); RNF-06 \\
+\end{longtable}
+}
+\end{landscape}
