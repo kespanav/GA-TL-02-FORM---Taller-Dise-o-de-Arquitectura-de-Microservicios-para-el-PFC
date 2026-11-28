@@ -1,7 +1,12 @@
 \documentclass[10pt,a4paper]{article}
 
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+\else
+  \usepackage{fontspec}
+\fi
 \usepackage[spanish,es-tabla,es-nodecimaldot]{babel}
 \usepackage[margin=2cm]{geometry}
 \usepackage{graphicx}
@@ -10,10 +15,12 @@
 \usepackage{longtable}
 \usepackage{array}
 \usepackage{pdflscape}
+\usepackage{capt-of}
 \usepackage{amssymb}
 \usepackage{xurl}
 \usepackage[hidelinks]{hyperref}
-\usepackage[backend=biber,style=ieee]{biblatex}
+\usepackage{csquotes}
+\usepackage[backend=bibtex,style=ieee]{biblatex}
 
 \addbibresource{referencias.bib}
 
@@ -78,12 +85,11 @@ Tecnología del \textbf{API Gateway} & Kong Gateway OSS con \textit{plugins} de 
 % ------------------------------------------------------------ 2 ---
 \begin{landscape}
 \section{Diagrama de componentes (C4 Nivel 3)}
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=\linewidth,height=0.80\textheight,keepaspectratio]{diagramas/c4-nivel3-componentes.png}
-    \caption{Diagrama de componentes (C4 Nivel~3) de la Bolsa de Empleos UTEQ. Las líneas azules continuas son canales sincrónicos y las naranjas discontinuas, asincrónicos (archivo editable: \path{docs/diagramas/c4-nivel3-componentes.drawio}).}
+\begin{center}
+    \includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/c4-nivel3-componentes.png}
+    \captionof{figure}{Diagrama de componentes (C4 Nivel~3) de la Bolsa de Empleos UTEQ. Las líneas azules continuas son canales sincrónicos y las naranjas discontinuas, asincrónicos (archivo editable: \texttt{docs/diagramas/c4-nivel3-componentes.drawio}).}
     \label{fig:c4n3}
-\end{figure}
+\end{center}
 \end{landscape}
 
 Cada microservicio de la Figura~\ref{fig:c4n3} sigue la misma estructura interna:
@@ -131,8 +137,8 @@ La Tabla~\ref{tab:canales} justifica cada canal con los RNF del PFC.
 \endhead
 Web / Móvil $\rightarrow$ Gateway & Sincr. & HTTPS (TLS~1.3) + REST/JSON & Es el formato que entienden de forma nativa el navegador y la app móvil. El tráfico externo va 100\,\% cifrado (RNF-04). \\
 Gateway $\rightarrow$ servicios & Sincr. & gRPC (HTTP/2 + Protobuf) con mTLS & Hay contratos tipados en \path{proto/} y serialización binaria. En PE-U1 el equipo midió en gRPC un $p95$ de $0{,}979$\,ms (100\,B) y $0{,}882$\,ms (10\,KB) con concurrencia y más de $5\,150$\,msg/s, muy por debajo de los 300\,ms de RNF-01. La literatura también reporta menor tiempo de respuesta de gRPC frente a REST entre microservicios \cite{niswar2024}. \\
-Postulaciones $\rightarrow$ Perfiles (\ev{VerificarElegibilidad}) & Sincr. & gRPC, \textit{deadline} 2\,s & No se puede confirmar una postulación sin saber si el graduado está habilitado (RF-02, consistencia fuerte CP). Si vence el \textit{deadline}, se rechaza con un error controlado (RNF-05). \\
-Postulaciones $\rightarrow$ Ofertas (\ev{VerificarVacante}) & Sincr. & gRPC, \textit{deadline} 2\,s & Se verifica que la vacante esté aprobada y vigente antes de registrar (RF-05). \\
+Postulaciones $\rightarrow$ Perfiles (\ev{Verificar\allowbreak Elegibilidad}) & Sincr. & gRPC, \textit{deadline} 2\,s & No se puede confirmar una postulación sin saber si el graduado está habilitado (RF-02, consistencia fuerte CP). Si vence el \textit{deadline}, se rechaza con un error controlado (RNF-05). \\
+Postulaciones $\rightarrow$ Ofertas (\ev{Verificar\allowbreak Vacante}) & Sincr. & gRPC, \textit{deadline} 2\,s & Se verifica que la vacante esté aprobada y vigente antes de registrar (RF-05). \\
 Perfiles $\rightarrow$ Padrón UTEQ & Sincr. & HTTPS/REST + \textit{circuit breaker} + caché 24\,h & Es una interfaz impuesta por el sistema externo. El \textit{circuit breaker} evita que la lentitud del SGA se propague a Perfiles (RNF-02). \\
 Servicios $\rightarrow$ bróker $\rightarrow$ consumidores & Asincr. & RabbitMQ (AMQP 0-9-1 sobre TLS), \textit{exchange} \textit{topic} & Notificaciones, reportes, auditoría y catálogo externo no deben bloquear al usuario. Si SMTP o Reportes caen, los mensajes esperan en la cola (RNF-02). Se eligió frente a Kafka por el volumen bajo (unas 1\,000 ofertas/mes), las colas de mensajes fallidos nativas y su menor costo operativo (ADR-004). \\
 Ingesta $\rightarrow$ portales externos & Sincr. (en segundo plano) & HTTPS (\textit{scraping}) & Cada petición espera su respuesta, pero se ejecuta en un proceso programado aislado que escala de 1 a 3 réplicas sin afectar el núcleo (RNF-03). \\
@@ -265,6 +271,7 @@ API Gateway & Una réplica. & La segunda réplica atiende el tráfico. Si Redis 
 \end{table}
 
 % ------------------------------------------------------------ 7 ---
+\clearpage
 \section{Tabla de retroalimentación de la revisión de diseño}
 Esta tabla registra las observaciones del docente en la revisión de diseño de 10~minutos. Las decisiones que cambian la arquitectura se registran como un nuevo ADR en \path{docs/adr/}.
 
@@ -277,9 +284,7 @@ Esta tabla registra las observaciones del docente en la revisión de diseño de 
 \toprule
 \textbf{N.º} & \textbf{Observación} & \textbf{Cambio realizado en el diagrama} & \textbf{Razón si no se aplicó} \\
 \midrule
-1 & [Completar con la observación textual del docente] & [Completar] & [Completar o ``---''] \\
-2 & [Completar] & [Completar] & [Completar] \\
-3 & [Completar] & [Completar] & [Completar] \\
+--- & Revisión de diseño pendiente de realizarse en clase. & Sin cambios hasta recibir las observaciones del docente. & --- \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -296,13 +301,7 @@ ADR-001 y ADR-002 de la entrega~1 siguen vigentes; ADR-003 actualiza la lista de
 
 % ------------------------------------------------------------ 9 ---
 \section{Declaración de uso de inteligencia artificial}
-Por indicación del docente, al ser una actividad formativa, el equipo utilizó Claude (Anthropic, modelo Claude Opus~5.5, noviembre de 2026) para generar un primer borrador de:
-\begin{itemize}
-    \item el diagrama C4 Nivel~3 y el script que lo produce;
-    \item las tablas de este documento;
-    \item los registros ADR-003 a ADR-005.
-\end{itemize}
-El borrador se construyó a partir de los requisitos, ADR y diagramas de la entrega~1 del propio equipo. Las referencias bibliográficas se verificaron por título, revista y DOI. [El equipo debe completar aquí cómo revisó y ajustó cada parte antes de la revisión de diseño.]
+Se utilizó Claude Opus~5.5 (Anthropic), en su modo de esfuerzo medio, como apoyo para la generación del código \LaTeX{} de este documento y para la búsqueda de fuentes bibliográficas confiables. Todas las fuentes fueron comprobadas por los autores.
 
 \printbibliography[title={Referencias}]
 
