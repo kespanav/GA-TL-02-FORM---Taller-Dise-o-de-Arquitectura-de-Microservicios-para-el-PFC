@@ -111,3 +111,33 @@ La literatura sobre seguridad de microservicios identifica la autenticación y l
 % ------------------------------------------------------------ 3 ---
 \section{Canales de comunicación y mecanismos}
 
+Se usa un modelo híbrido \cite{aksakalli2021}:
+\begin{itemize}
+    \item \textbf{sincrónico} (el que llama espera la respuesta) cuando la operación no puede confirmarse sin el dato del otro servicio;
+    \item \textbf{asincrónico} (el emisor continúa sin esperar) cuando basta con que el efecto ocurra después.
+\end{itemize}
+La Tabla~\ref{tab:canales} justifica cada canal con los RNF del PFC.
+
+{\small
+\begin{longtable}{L{2.7cm} L{1.4cm} L{2.6cm} L{8.6cm}}
+\caption{Canales de comunicación, tipo, tecnología y justificación.}\label{tab:canales}\\
+\toprule
+\textbf{Canal} & \textbf{Tipo} & \textbf{Tecnología} & \textbf{Justificación (RNF)} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Canal} & \textbf{Tipo} & \textbf{Tecnología} & \textbf{Justificación (RNF)} \\
+\midrule
+\endhead
+Web / Móvil $\rightarrow$ Gateway & Sincr. & HTTPS (TLS~1.3) + REST/JSON & Es el formato que entienden de forma nativa el navegador y la app móvil. El tráfico externo va 100\,\% cifrado (RNF-04). \\
+Gateway $\rightarrow$ servicios & Sincr. & gRPC (HTTP/2 + Protobuf) con mTLS & Hay contratos tipados en \path{proto/} y serialización binaria. En PE-U1 el equipo midió en gRPC un $p95$ de $0{,}979$\,ms (100\,B) y $0{,}882$\,ms (10\,KB) con concurrencia y más de $5\,150$\,msg/s, muy por debajo de los 300\,ms de RNF-01. La literatura también reporta menor tiempo de respuesta de gRPC frente a REST entre microservicios \cite{niswar2024}. \\
+Postulaciones $\rightarrow$ Perfiles (\ev{VerificarElegibilidad}) & Sincr. & gRPC, \textit{deadline} 2\,s & No se puede confirmar una postulación sin saber si el graduado está habilitado (RF-02, consistencia fuerte CP). Si vence el \textit{deadline}, se rechaza con un error controlado (RNF-05). \\
+Postulaciones $\rightarrow$ Ofertas (\ev{VerificarVacante}) & Sincr. & gRPC, \textit{deadline} 2\,s & Se verifica que la vacante esté aprobada y vigente antes de registrar (RF-05). \\
+Perfiles $\rightarrow$ Padrón UTEQ & Sincr. & HTTPS/REST + \textit{circuit breaker} + caché 24\,h & Es una interfaz impuesta por el sistema externo. El \textit{circuit breaker} evita que la lentitud del SGA se propague a Perfiles (RNF-02). \\
+Servicios $\rightarrow$ bróker $\rightarrow$ consumidores & Asincr. & RabbitMQ (AMQP 0-9-1 sobre TLS), \textit{exchange} \textit{topic} & Notificaciones, reportes, auditoría y catálogo externo no deben bloquear al usuario. Si SMTP o Reportes caen, los mensajes esperan en la cola (RNF-02). Se eligió frente a Kafka por el volumen bajo (unas 1\,000 ofertas/mes), las colas de mensajes fallidos nativas y su menor costo operativo (ADR-004). \\
+Ingesta $\rightarrow$ portales externos & Sincr. (en segundo plano) & HTTPS (\textit{scraping}) & Cada petición espera su respuesta, pero se ejecuta en un proceso programado aislado que escala de 1 a 3 réplicas sin afectar el núcleo (RNF-03). \\
+Notificaciones $\rightarrow$ SMTP & Sincr. (en segundo plano) & SMTP/TLS & Lo dispara un evento y se reintenta con \textit{backoff}; nunca forma parte de una solicitud del usuario. \\
+Componentes internos & En proceso & Llamadas a funciones / SQLAlchemy & No cruzan la red; el único acceso a datos es el repositorio de cada servicio. \\
+\bottomrule
+\end{longtable}
+}
