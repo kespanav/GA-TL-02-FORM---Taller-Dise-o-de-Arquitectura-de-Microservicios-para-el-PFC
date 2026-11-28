@@ -2,7 +2,7 @@
 
 - **Estado:** Propuesto (pendiente de confirmar tras la revisión de diseño GA-TL-02)
 - **Fecha:** 2026-11-27
-- **Autor:** [completar: integrante responsable]
+- **Autor:** Luis Jeremy Jaramillo Acosta (Arquitecto)
 - **Reemplaza parcialmente a:** ADR-001 (lista de servicios)
 
 ## Contexto

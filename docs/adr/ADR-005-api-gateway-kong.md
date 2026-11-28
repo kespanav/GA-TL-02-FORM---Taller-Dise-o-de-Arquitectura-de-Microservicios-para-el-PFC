@@ -2,7 +2,7 @@
 
 - **Estado:** Propuesto (pendiente de confirmar tras la revisión de diseño GA-TL-02)
 - **Fecha:** 2026-11-27
-- **Autor:** [completar: integrante responsable]
+- **Autor:** Luis Alberto Paca Pilataza (Responsable de Documentación)
 
 ## Contexto
 El C4 Nivel 2 define un API Gateway como punto único de entrada con "REST / Enrutamiento y RBAC", pero no especifica la tecnología ni cómo cumple tres funciones que el taller exige mostrar: **enrutamiento**, **autenticación** y **limitación de solicitudes**. Además, los clientes (SPA web y app móvil) hablan REST/JSON, mientras que los servicios internos exponen gRPC (ADR-002), así que alguien debe traducir entre ambos formatos.

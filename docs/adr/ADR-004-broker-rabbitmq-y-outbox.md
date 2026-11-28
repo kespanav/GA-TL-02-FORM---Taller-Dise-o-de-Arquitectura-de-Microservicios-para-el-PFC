@@ -2,7 +2,7 @@
 
 - **Estado:** Propuesto (pendiente de confirmar tras la revisión de diseño GA-TL-02)
 - **Fecha:** 2026-11-27
-- **Autor:** [completar: integrante responsable]
+- **Autor:** Luis Alberto Paca Pilataza (Responsable de Documentación)
 - **Complementa a:** ADR-002 (que ya fijó AMQP para los flujos asincrónicos)
 
 ## Contexto

@@ -22,12 +22,9 @@ docs/
 ├── adr/                               # ADR-001..002 (E1) y ADR-003..005 (este taller)
 ├── main.tex / main.pdf                # Tabla de servicios, canales y retroalimentación
 ├── referencias.bib                    # Referencias IEEE (2021 en adelante)
-├── hoja_sga.tex / hoja_sga.pdf        # Hoja de una página para el SGA
 └── guia-revision-diseno.md            # Preparación para la revisión de diseño
 evidencias/
 └── bosquejo/                          # Foto del bosquejo a mano (con fecha visible)
-scripts/
-└── generar_c4_nivel3.py               # Regenera el .drawio, PNG y PDF del diagrama
 ```
 
 ## Resumen de la arquitectura
@@ -36,19 +33,14 @@ scripts/
 - **Canales sincrónicos:** REST/JSON en el borde y gRPC entre servicios.
 - **Canales asincrónicos:** RabbitMQ con *outbox* transaccional.
 
-## Regenerar el diagrama
-El `.drawio`, el PNG y el PDF salen del mismo modelo para que siempre coincidan. Si se edita el `.drawio` a mano en draw.io, exportar desde ahí (Archivo → Exportar como → PNG/PDF) y **no** volver a ejecutar el script, porque sobrescribe el archivo.
-```bash
-pip install matplotlib
-python scripts/generar_c4_nivel3.py
-```
+## Editar el diagrama
+Abrir `docs/diagramas/c4-nivel3-componentes.drawio` en draw.io y, tras cada cambio, exportar de nuevo el PNG y el PDF (Archivo → Exportar como).
 
-## Compilar los documentos LaTeX
+## Compilar el documento LaTeX
 ```bash
 cd docs
 pdflatex main.tex
 biber main
 pdflatex main.tex
 pdflatex main.tex
-pdflatex hoja_sga.tex
 ```
