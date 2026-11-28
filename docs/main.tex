@@ -202,3 +202,109 @@ RF-09 (reportes y auditoría); RNF-06 \\
 \end{longtable}
 }
 \end{landscape}
+
+
+
+% ------------------------------------------------------------ 5 ---
+\section{Cobertura de requisitos}
+La Tabla~\ref{tab:cobertura} comprueba las dos condiciones del taller: todo requisito funcional tiene al menos un servicio responsable y todo servicio atiende al menos un requisito funcional. La marca \ok\ indica el servicio \textbf{responsable principal} y $\circ$ un servicio que participa.
+
+\begin{table}[htbp]
+\centering
+\caption{Matriz de cobertura RF $\times$ microservicio.}
+\label{tab:cobertura}
+\small
+\begin{tabular}{l c c c c c c c}
+\toprule
+\textbf{RF} & \textbf{Ident.} & \textbf{Perfiles} & \textbf{Ofertas} & \textbf{Postul.} & \textbf{Ingesta} & \textbf{Notif.} & \textbf{Rep./Aud.} \\
+\midrule
+RF-01 Registro y perfil & $\circ$ & \ok & & & & $\circ$ & \\
+RF-02 Elegibilidad & & \ok & & $\circ$ & & & \\
+RF-03 Búsqueda y filtros & & & \ok & & & & \\
+RF-04 Favoritos & & \ok & & & & & \\
+RF-05 Postulación & & $\circ$ & $\circ$ & \ok & & & \\
+RF-06 Seguimiento & & & & \ok & & $\circ$ & \\
+RF-07 Publicación empresa & $\circ$ & & \ok & & & & \\
+RF-08 Revisión de postulantes & & $\circ$ & & \ok & & & \\
+RF-09 Validación y auditoría & $\circ$ & & \ok & & & & \ok \\
+RF-10 Ingesta y alertas & & & $\circ$ & & \ok & \ok & \\
+\midrule
+\textbf{RF atendidos} & 3 & 5 & 4 & 4 & 1 & 3 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ------------------------------------------------------------ 6 ---
+\section{Consistencia y comportamiento ante fallos}
+No hay bases de datos compartidas, así que la consistencia entre servicios se mantiene con tres mecanismos \cite{laigner2021,daraghmi2022}:
+\begin{itemize}
+    \item \textbf{Outbox transaccional:} el cambio de negocio y el evento se guardan en la misma transacción local. Así, ningún evento se pierde ni se publica sin su cambio.
+    \item \textbf{Consumidores idempotentes:} cada consumidor registra el \ev{id\_evento} con una restricción \texttt{UNIQUE}.
+    \item \textbf{Sagas coreografiadas} en flujos de varios pasos. Por ejemplo, Ofertas publica \ev{oferta.cerrada}, Postulaciones cierra las solicitudes abiertas y Notificaciones avisa a los graduados.
+\end{itemize}
+La Tabla~\ref{tab:fallos} anticipa la pregunta de revisión ``¿qué pasa si este servicio cae?''.
+
+\begin{table}[htbp]
+\centering
+\caption{Efecto de la caída de cada servicio y mecanismo de contención.}
+\label{tab:fallos}
+\small
+\begin{tabularx}{\textwidth}{L{2.6cm} X X}
+\toprule
+\textbf{Si cae\ldots} & \textbf{Qué deja de funcionar} & \textbf{Qué sigue funcionando y por qué} \\
+\midrule
+Identidad & Nuevos inicios de sesión y registros. & Las sesiones abiertas: el gateway valida el JWT (15\,min) con la clave pública en caché. \\
+Perfiles & Edición de perfil y postulaciones (se rechazan con \texttt{UNAVAILABLE} en $\le 2$\,s; política CP). & Búsqueda de ofertas, favoritos ya cargados y panel de empresas. \\
+Ofertas & Búsqueda, publicación y nuevas postulaciones. & Seguimiento de postulaciones existentes y perfiles. Los eventos de ingesta esperan en la cola. \\
+Postulaciones & Postular y cambiar estados. & Catálogo, perfiles y validación administrativa. \\
+Ingesta / Notificaciones / Reportes & Ofertas externas nuevas, correos o reportes, según el caso. & Todo el núcleo transaccional (RNF-02): los eventos se acumulan en RabbitMQ y se procesan al recuperarse. \\
+RabbitMQ & Propagación de eventos. & Todas las operaciones sincrónicas: los eventos quedan en la tabla \texttt{outbox} de cada servicio y se publican después. \\
+API Gateway & Una réplica. & La segunda réplica atiende el tráfico. Si Redis cae, la limitación se desactiva temporalmente (\texttt{fault\_tolerant}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------ 7 ---
+\section{Tabla de retroalimentación de la revisión de diseño}
+Esta tabla registra las observaciones del docente en la revisión de diseño de 10~minutos. Las decisiones que cambian la arquitectura se registran como un nuevo ADR en \path{docs/adr/}.
+
+\begin{table}[htbp]
+\centering
+\caption{Observaciones de la revisión de diseño y su tratamiento.}
+\label{tab:retro}
+\small
+\begin{tabularx}{\textwidth}{c L{5.0cm} X L{3.4cm}}
+\toprule
+\textbf{N.º} & \textbf{Observación} & \textbf{Cambio realizado en el diagrama} & \textbf{Razón si no se aplicó} \\
+\midrule
+1 & [Completar con la observación textual del docente] & [Completar] & [Completar o ``---''] \\
+2 & [Completar] & [Completar] & [Completar] \\
+3 & [Completar] & [Completar] & [Completar] \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------ 8 ---
+\section{Registros de decisión de arquitectura}
+Los ADR se mantienen versionados junto al código \cite{keeling2022,buchgeher2023}. Los nuevos de este taller son:
+\begin{itemize}
+    \item \textbf{ADR-003} --- Refinamiento de la descomposición: Identidad y Acceso, Reportes y Auditoría y app móvil.
+    \item \textbf{ADR-004} --- RabbitMQ como bróker de eventos, patrón \textit{outbox} y saga coreografiada.
+    \item \textbf{ADR-005} --- API Gateway con Kong: enrutamiento, JWT, RBAC, limitación de solicitudes y traducción REST$\rightarrow$gRPC.
+\end{itemize}
+ADR-001 y ADR-002 de la entrega~1 siguen vigentes; ADR-003 actualiza la lista de servicios de ADR-001.
+
+% ------------------------------------------------------------ 9 ---
+\section{Declaración de uso de inteligencia artificial}
+Por indicación del docente, al ser una actividad formativa, el equipo utilizó Claude (Anthropic, modelo Claude Opus~5.5, noviembre de 2026) para generar un primer borrador de:
+\begin{itemize}
+    \item el diagrama C4 Nivel~3 y el script que lo produce;
+    \item las tablas de este documento;
+    \item los registros ADR-003 a ADR-005.
+\end{itemize}
+El borrador se construyó a partir de los requisitos, ADR y diagramas de la entrega~1 del propio equipo. Las referencias bibliográficas se verificaron por título, revista y DOI. [El equipo debe completar aquí cómo revisó y ajustó cada parte antes de la revisión de diseño.]
+
+\printbibliography[title={Referencias}]
+
+\end{document}
+
